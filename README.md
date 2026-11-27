@@ -3,10 +3,13 @@
 <details>
 <summary>运行截图（点击展开）</summary>
 工作流架构
+    
 <img width="722" height="1304" alt="7b935f97e8c94ca3e9636e8f7bcb7d9b" src="https://github.com/user-attachments/assets/4b1e3204-53aa-45a4-bfc9-86d770854840" />
 
 实测运行
+
 <img width="756" height="1384" alt="66025ab7460bb74a6167e0f254838764" src="https://github.com/user-attachments/assets/1808aeee-64fb-4d89-b809-1ed02fe5028d" />
+
 核心设计理念与异常处理
 1. 先排优先级
 我们的排序是：可靠性 > 舒适度 > 节能
