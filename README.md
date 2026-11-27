@@ -1,9 +1,13 @@
 # 智慧校园节能系统 (Smart Campus Energy Saving System)
 
 基于扣子 (Coze) 平台开发的工作流，旨在降低教学楼空调与照明能耗，同时保证舒适度、设备可靠性和个人隐私。
-
+扣子在线工作流：code.coze.cn/web-sdk/7712748805577506858
 ## 系统架构图
 <img width="804" height="1380" alt="e229695cdb302536b5c5e7b932998153" src="https://github.com/user-attachments/assets/94c2336c-9dfb-4708-9588-8833e3926058" />
+
+## 测试图
+
+<img width="1306" height="1432" alt="c117ad52ebd9cded4c14c010897ba385" src="https://github.com/user-attachments/assets/04342b88-c9c8-4292-b5c6-db230514ce4a" />
 
 ## 核心设计理念与异常处理
 
