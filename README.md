@@ -1,5 +1,5 @@
 智慧校园节能系统 · 设计说明
-在线工作流（Coze 画布）：code.coze.cn/web-sdk/7712748805577506858
+在线工作流（Coze 画布）：http://code.coze.cn/web-sdk/7712748805577506858
 <details>
 <summary>运行截图（点击展开）</summary>
 工作流架构
