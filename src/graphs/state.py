@@ -22,11 +22,12 @@ class GlobalState(BaseModel):
     target_temperature: float = Field(default=0.0, description="校验后确定的空调目标温度")
     temperature_adjusted: bool = Field(default=False, description="目标温度是否被强制修正为 26℃")
     validation_note: str = Field(default="", description="指令校验的说明")
-    dispatch_status: str = Field(default="", description="物联网平台下发结果：执行成功 / 执行失败，触发告警")
-    device_status: str = Field(default="", description="回查到的设备状态：已开启 / 未开启 / 未知")
-    dispatch_note: str = Field(default="", description="设备下发与回查的说明")
+    dispatch_request_id: str = Field(default="", description="网关受理指令后返回的 request_id（ACK）")
+    execution_status: str = Field(default="", description="执行结果：执行成功 / 部分成功 / 执行失败 / 状态未知")
+    device_status: str = Field(default="", description="读取到的设备状态摘要")
+    verification: Dict[str, Any] = Field(default_factory=dict, description="三项判据明细：设备状态、回路功率、轮询响应")
+    dispatch_note: str = Field(default="", description="下发、回查与判定的说明")
     alert_triggered: bool = Field(default=False, description="是否触发设备异常告警")
-    dispatch_payload: Dict[str, Any] = Field(default_factory=dict, description="下发到物联网平台的指令报文")
     review_status: str = Field(default="", description="管理员审核状态：同意 / 驳回 / 待确认")
     approved: bool = Field(default=False, description="管理员是否已同意继续")
     review_comment: str = Field(default="", description="管理员审核说明")
@@ -46,9 +47,14 @@ class GraphOutput(BaseModel):
     final_answer: str = Field(..., description="最终结论文本")
     ac_command: str = Field(default="", description="大模型生成的原始空调指令")
     validated_command: str = Field(default="", description="校验后的最终空调指令")
-    dispatch_status: str = Field(default="", description="物联网平台下发结果")
+    dispatch_request_id: str = Field(default="", description="网关受理指令后返回的 request_id")
+    execution_status: str = Field(default="", description="执行结果：执行成功 / 部分成功 / 执行失败 / 状态未知")
+    device_status: str = Field(default="", description="读取到的设备状态摘要")
+    verification: Dict[str, Any] = Field(default_factory=dict, description="三项判据明细：设备状态、回路功率、轮询响应")
+    dispatch_note: str = Field(default="", description="下发、回查与判定的说明")
+    alert_triggered: bool = Field(default=False, description="是否触发设备异常告警")
     decision: str = Field(default="", description="条件判断结果：满足条件 / 不满足条件")
-    review_status: str = Field(default="", description="管理员审核状态：同意 / 驳回 / 待确认")
+    review_status: str = Field(default="", description="管理员审核状态：同意 / 驳回")
 
 
 class JudgeConditionInput(BaseModel):
@@ -110,11 +116,12 @@ class IotDispatchInput(BaseModel):
 class IotDispatchOutput(BaseModel):
     """物联网下发节点的输出"""
 
-    dispatch_status: str = Field(..., description="下发结果：执行成功 / 执行失败，触发告警")
-    device_status: str = Field(..., description="回查到的设备状态：已开启 / 未开启 / 未知")
-    dispatch_note: str = Field(default="", description="设备下发与回查的说明")
+    dispatch_request_id: str = Field(default="", description="网关受理指令后返回的 request_id（ACK）")
+    execution_status: str = Field(..., description="执行结果：执行成功 / 部分成功 / 执行失败 / 状态未知")
+    device_status: str = Field(default="", description="读取到的设备状态摘要")
+    verification: Dict[str, Any] = Field(default_factory=dict, description="三项判据明细：设备状态、回路功率、轮询响应")
+    dispatch_note: str = Field(default="", description="下发、回查与判定的说明")
     alert_triggered: bool = Field(default=False, description="是否触发设备异常告警")
-    dispatch_payload: Dict[str, Any] = Field(default_factory=dict, description="下发到物联网平台的指令报文")
 
 
 class ShouldDispatchIot(BaseModel):
@@ -134,8 +141,11 @@ class FinalResultInput(BaseModel):
     review_status: str = Field(default="", description="管理员审核状态：同意 / 驳回")
     approved: bool = Field(default=False, description="管理员是否同意下发指令")
     review_comment: str = Field(default="", description="管理员审核说明")
-    dispatch_status: str = Field(default="", description="物联网平台下发结果")
-    device_status: str = Field(default="", description="回查到的设备状态")
+    dispatch_request_id: str = Field(default="", description="网关受理指令后返回的 request_id")
+    execution_status: str = Field(default="", description="执行结果：执行成功 / 部分成功 / 执行失败 / 状态未知")
+    device_status: str = Field(default="", description="读取到的设备状态摘要")
+    verification: Dict[str, Any] = Field(default_factory=dict, description="三项判据明细")
+    dispatch_note: str = Field(default="", description="下发、回查与判定的说明")
     alert_triggered: bool = Field(default=False, description="是否触发设备异常告警")
 
 
