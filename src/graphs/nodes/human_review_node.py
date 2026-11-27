@@ -1,4 +1,4 @@
-"""人工审核节点：暂停流程，等待管理员确认。"""
+"""人工审核节点：下发前暂停流程，等待管理员确认。"""
 
 import logging
 
@@ -22,26 +22,33 @@ def human_review_node(
 ) -> HumanReviewOutput:
     """
     title: 管理员人工审核
-    desc: 在最终结果输出前暂停流程，向管理员发送确认弹窗，等待管理员点击「同意」后再继续输出结果。
+    desc: 在指令下发前暂停流程，向管理员展示待下发指令、目标温度、校验说明与开启理由，等待管理员点击「同意」后才允许下发设备。
     """
     ctx = runtime.context
 
+    target_temperature = state.target_temperature
+    if target_temperature > 0:
+        target_temperature_text = f"{target_temperature:.0f}℃"
+    else:
+        target_temperature_text = "未识别"
+
     review_request: dict[str, object] = {
         "type": "admin_confirmation",
-        "title": "智慧校园节能 - 空调指令确认",
-        "message": "请管理员确认是否继续输出本次空调控制结果。",
+        "title": "智慧校园节能 - 空调指令下发确认",
+        "message": "以下空调指令尚未下发，是否执行？",
         "options": ["同意", "驳回"],
         "content": {
-            "validated_command": state.validated_command,
-            "dispatch_status": state.dispatch_status,
-            "final_answer": state.final_answer,
+            "待下发指令": state.validated_command,
+            "目标温度": target_temperature_text,
+            "校验说明": state.validation_note,
+            "开启理由": state.reason,
         },
     }
 
     logger.info(
-        "human_review suspend request_id=%s dispatch_status=%s",
+        "human_review suspend before dispatch request_id=%s target=%s",
         getattr(ctx, "request_id", ""),
-        state.dispatch_status,
+        target_temperature_text,
     )
 
     # 暂停流程，等待管理员确认；恢复时 interrupt 返回管理员的选择
@@ -59,22 +66,16 @@ def human_review_node(
         return HumanReviewOutput(
             review_status="同意",
             approved=True,
-            review_comment="管理员已确认，继续输出最终结果。",
-            final_answer=f"{state.final_answer}\n审核状态：管理员已同意，流程继续。",
+            review_comment="管理员已同意，允许下发本次空调指令。",
         )
 
-    review_status = "驳回" if raw_decision else "待确认"
     logger.info(
-        "human_review not approved request_id=%s decision=%s",
+        "human_review rejected request_id=%s decision=%s",
         getattr(ctx, "request_id", ""),
         raw_decision or "无响应",
     )
     return HumanReviewOutput(
-        review_status=review_status,
+        review_status="驳回",
         approved=False,
-        review_comment=f"管理员未同意（{raw_decision or '无响应'}），本次空调指令不予执行。",
-        final_answer=(
-            f"{state.final_answer}\n"
-            f"审核状态：{review_status}，本次空调指令不予执行。"
-        ),
+        review_comment=f"管理员驳回（{raw_decision or '无响应'}），本次指令不下发，设备不执行任何动作。",
     )

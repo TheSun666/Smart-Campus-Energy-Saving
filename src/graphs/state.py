@@ -117,6 +117,12 @@ class IotDispatchOutput(BaseModel):
     dispatch_payload: Dict[str, Any] = Field(default_factory=dict, description="下发到物联网平台的指令报文")
 
 
+class ShouldDispatchIot(BaseModel):
+    """审核后路由使用的输入"""
+
+    approved: bool = Field(default=False, description="管理员是否同意下发指令")
+
+
 class FinalResultInput(BaseModel):
     """结果汇总节点的输入"""
 
@@ -125,6 +131,9 @@ class FinalResultInput(BaseModel):
     ac_command: str = Field(default="", description="大模型生成的原始空调指令")
     validated_command: str = Field(default="", description="校验后的最终空调指令")
     validation_note: str = Field(default="", description="校验说明")
+    review_status: str = Field(default="", description="管理员审核状态：同意 / 驳回")
+    approved: bool = Field(default=False, description="管理员是否同意下发指令")
+    review_comment: str = Field(default="", description="管理员审核说明")
     dispatch_status: str = Field(default="", description="物联网平台下发结果")
     device_status: str = Field(default="", description="回查到的设备状态")
     alert_triggered: bool = Field(default=False, description="是否触发设备异常告警")
@@ -139,15 +148,15 @@ class FinalResultOutput(BaseModel):
 class HumanReviewInput(BaseModel):
     """人工审核节点的输入"""
 
-    final_answer: str = Field(default="", description="待审核的最终结论文本")
-    dispatch_status: str = Field(default="", description="物联网平台下发结果")
-    validated_command: str = Field(default="", description="校验后的最终空调指令")
+    validated_command: str = Field(default="", description="待下发的空调指令")
+    target_temperature: float = Field(default=0.0, description="指令中的目标温度")
+    validation_note: str = Field(default="", description="指令校验说明")
+    reason: str = Field(default="", description="开启空调的理由")
 
 
 class HumanReviewOutput(BaseModel):
     """人工审核节点的输出"""
 
-    review_status: str = Field(..., description="管理员审核状态：同意 / 驳回 / 待确认")
-    approved: bool = Field(default=False, description="管理员是否已同意继续")
+    review_status: str = Field(..., description="管理员审核状态：同意 / 驳回")
+    approved: bool = Field(default=False, description="管理员是否同意下发指令")
     review_comment: str = Field(default="", description="管理员审核说明")
-    final_answer: str = Field(..., description="审核后输出的最终结论文本")

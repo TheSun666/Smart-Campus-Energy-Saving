@@ -3,7 +3,7 @@
 ## 项目概述
 
 - **名称**: 智慧校园节能
-- **功能**: 根据教室温度与人员情况判断是否开启空调，满足条件时由大模型生成指令，经温度安全校验、物联网下发与回查后汇总结果，最终由管理员人工审核放行。
+- **功能**: 根据教室温度与人员情况判断是否开启空调，满足条件时由大模型生成指令并经温度安全校验，**下发前由管理员人工审核**，同意后才向物联网平台下发并回查设备状态，最后汇总输出。
 
 ## 节点清单
 
@@ -11,31 +11,37 @@
 |-------|---------|------|---------|---------|
 | judge_condition | `src/graphs/nodes/judge_condition_node.py` | task | 判断温度 > 26℃ 且教室有人，输出满足/不满足条件 | - |
 | ac_command | `src/graphs/nodes/ac_command_node.py` | agent | 调用大模型生成开空调指令 | `config/ac_command_llm_cfg.json` |
-| validate_ac_command | `src/graphs/nodes/validate_ac_command_node.py` | task | 校验指令中的目标温度，越界（<26℃ 或 >30℃）强制改为 26℃ | - |
-| iot_dispatch | `src/graphs/nodes/iot_dispatch_node.py` | task | 下发指令至物联网平台，2 秒后回查设备状态，输出执行成功/失败并触发告警 | - |
-| final_result | `src/graphs/nodes/final_result_node.py` | task | 汇总判断、校验、下发结果，生成最终结论 | - |
-| human_review | `src/graphs/nodes/human_review_node.py` | task | 暂停流程（interrupt），等待管理员点击「同意」后继续 | - |
+| validate_ac_command | `src/graphs/nodes/validate_ac_command_node.py` | task | 校验目标温度，越界（<26℃ 或 >30℃）强制改为 26℃ | - |
+| human_review | `src/graphs/nodes/human_review_node.py` | task | **下发前**暂停流程（interrupt），管理员同意才放行 | - |
+| iot_dispatch | `src/graphs/nodes/iot_dispatch_node.py` | task | 下发指令至物联网平台，2 秒后回查设备状态并判定成功/告警 | - |
+| final_result | `src/graphs/nodes/final_result_node.py` | task | 按审核结果汇总最终结论 | - |
 
 **类型说明**: task(task节点) / agent(大模型) / condition(条件分支) / looparray(列表循环) / loopcond(条件循环)
 
-## 子图清单
-
-| 子图名 | 文件位置 | 功能描述 | 被调用节点 |
-|-------|---------|------|---------|
-| 无 | - | - | - |
-
-## 图结构
+## 图结构（当前顺序）
 
 ```
 开始(GraphInput: temperature, is_occupied)
   -> judge_condition
        ├─ 满足条件 -> ac_command(agent)
        │                -> validate_ac_command
-       │                -> iot_dispatch
-       │                -> final_result
-       │                -> human_review -> END
-       └─ 不满足条件 -> final_result -> human_review -> END
+       │                -> human_review ─┬─ 同意执行 -> iot_dispatch -> final_result -> END
+       │                                 └─ 驳回归档 -> final_result -> END（不触碰设备）
+       └─ 不满足条件 -> final_result -> END
 ```
+
+**关键约束**：`iot_dispatch` 是唯一会写设备的节点，其唯一入边来自 `human_review` 的「同意」分支，因此驳回路径在拓扑上不可能触达设备。
+
+## 节点出入参
+
+| 节点 | 输入字段 | 输出字段 |
+|---|---|---|
+| judge_condition | temperature, is_occupied | decision, reason |
+| ac_command | temperature, is_occupied, reason | ac_command |
+| validate_ac_command | ac_command | validated_command, target_temperature, temperature_adjusted, validation_note |
+| human_review | validated_command, target_temperature, validation_note, reason | review_status, approved, review_comment |
+| iot_dispatch | validated_command, target_temperature | dispatch_status, device_status, dispatch_note, alert_triggered, dispatch_payload |
+| final_result | decision, reason, ac_command, validated_command, validation_note, review_status, approved, review_comment, dispatch_status, device_status, alert_triggered | final_answer |
 
 ## 关键实现说明
 
@@ -43,19 +49,19 @@
 - 温度识别：同时支持「目标温度 28」「28℃」「28°C」「28度」等写法。
 - 安全区间：`[26, 30]`；低于 26 或高于 30 一律强制改为 `26`。
 - 未识别到温度：在原指令后追加「已按节能策略锁定目标温度 26℃」。
-- 输出：`validated_command`、`target_temperature`、`temperature_adjusted`、`validation_note`。
 
-### 2. 物联网下发（iot_dispatch）
-- 构造下发报文 `dispatch_payload`（设备、指令、目标温度、下发时间）。
+### 2. 人工审核（human_review）
+- 使用 LangGraph `interrupt()` 在**下发前**暂停，提示文案："以下空调指令尚未下发，是否执行？"
+- 展示四项：待下发指令、目标温度、校验说明、开启理由。
+- 只输出 3 个字段：`review_status`、`approved`、`review_comment`。
+- 恢复方式：`graph.invoke(Command(resume="同意"), config)`（需带 checkpointer）。
+- 驳回 → 直接进入 `final_result`，设备不执行任何动作。
+
+### 3. 物联网下发（iot_dispatch）
+- 仅由 `human_review` 的「同意」分支进入。
 - `time.sleep(2)` 模拟下发链路耗时后回查一次设备状态。
-- 判定为「已开启」需同时满足：指令含开启动作、目标温度在 26~30℃ 区间。
-- 已开启 → `执行成功`；否则 → `执行失败，触发告警`，`alert_triggered=True`。
+- 已开启 → `执行成功`；否则 → `执行失败，触发告警`。
 - **注意**：当前环境没有真实物联网平台集成，按需求以模拟链路（`mode=simulated`）实现，接入真实平台时替换本节点内部的下发与回查逻辑即可。
-
-### 3. 人工审核（human_review）
-- 使用 LangGraph `interrupt()` 暂停流程，返回确认弹窗载荷（标题、选项、待确认内容）。
-- 恢复方式：`graph.invoke(Command(resume="同意"), config)`；仅在带 checkpointer 的运行时可用。
-- 同意 → `review_status=同意`；驳回 → `review_status=驳回`，最终结论标注「本次空调指令不予执行」。
 
 ## 技能使用
 
@@ -70,25 +76,26 @@
 ## 测试
 
 ```bash
-# 满足条件：温度 30℃ + 有人（会停在人工审核）
+# 满足条件（会停在人工审核）
 # params: {"temperature": 30, "is_occupied": true}
 
-# 不满足条件：温度 24℃ + 有人
+# 不满足条件：温度未超阈值
 # params: {"temperature": 24, "is_occupied": true}
 
-# 不满足条件：温度 30℃ + 无人
+# 不满足条件：无人
 # params: {"temperature": 30, "is_occupied": false}
 ```
 
-人工审核恢复（本地带 checkpointer 验证）：
+审核恢复（本地带 checkpointer 验证，可按节点顺序断言）：
 
 ```python
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 from graphs.graph import builder
 
-graph = builder.compile(checkpointer=MemorySaver())
+g = builder.compile(checkpointer=MemorySaver())
 cfg = {"configurable": {"thread_id": "t1"}}
-graph.invoke({"temperature": 31, "is_occupied": True}, cfg)   # 停在人工审核
-graph.invoke(Command(resume="同意"), cfg)                      # 继续到结束
+g.invoke({"temperature": 30, "is_occupied": True}, cfg)  # 停在 human_review
+g.invoke(Command(resume="同意"), cfg)                     # -> iot_dispatch -> final_result
+g.invoke(Command(resume="驳回"), cfg)                     # 另一 thread -> final_result
 ```

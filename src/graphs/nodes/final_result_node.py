@@ -18,7 +18,7 @@ def final_result_node(
 ) -> FinalResultOutput:
     """
     title: 结果汇总
-    desc: 汇总条件判断、指令校验与物联网下发结果，生成最终可读结论；未满足条件时给出节能保持说明。
+    desc: 按管理员审核结果汇总最终结论：同意则展示下发与设备状态，驳回则说明指令未下发、设备未动作。
     """
     ctx = runtime.context
 
@@ -27,28 +27,37 @@ def final_result_node(
     validated_command = state.validated_command or state.ac_command
 
     logger.info(
-        "final_result request_id=%s decision=%s has_command=%s dispatch_status=%s",
+        "final_result request_id=%s decision=%s approved=%s dispatch_status=%s",
         getattr(ctx, "request_id", ""),
         decision,
-        bool(validated_command),
+        state.approved,
         state.dispatch_status,
     )
 
     if decision == "满足条件":
         lines: list[str] = [
-            "【智慧校园节能 - 空调开启】",
+            "【智慧校园节能 - 空调控制】",
             f"判断结果：{decision}",
             f"依据：{reason}",
         ]
         if state.validation_note:
             lines.append(f"指令校验：{state.validation_note}")
         lines.append(f"最终指令：{validated_command}")
-        if state.dispatch_status:
-            lines.append(f"下发结果：{state.dispatch_status}")
-        if state.device_status:
-            lines.append(f"设备状态：{state.device_status}")
-        if state.alert_triggered:
-            lines.append("告警提示：设备未按预期开启，请运维人员尽快排查。")
+
+        if state.approved:
+            lines.append("审核结果：管理员已同意，指令已允许下发。")
+            if state.dispatch_status:
+                lines.append(f"下发结果：{state.dispatch_status}")
+            if state.device_status:
+                lines.append(f"设备状态：{state.device_status}")
+            if state.alert_triggered:
+                lines.append("告警提示：设备未按预期开启，请运维人员尽快排查。")
+        else:
+            lines.append("审核结果：管理员驳回，指令未下发。")
+            lines.append("设备状态：未执行任何动作。")
+            if state.review_comment:
+                lines.append(f"审核说明：{state.review_comment}")
+
         final_answer = "\n".join(lines)
     else:
         final_answer = (
