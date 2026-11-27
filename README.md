@@ -8,7 +8,10 @@
 
 实测运行
 
-<img width="756" height="1384" alt="66025ab7460bb74a6167e0f254838764" src="https://github.com/user-attachments/assets/1808aeee-64fb-4d89-b809-1ed02fe5028d" />
+<img width="1740" height="1152" alt="0552ffa6f734317030603f0e292cbf42" src="https://github.com/user-attachments/assets/864de36b-95ac-4e8a-9be6-4381b40db4ed" />
+
+<img width="1808" height="1180" alt="image" src="https://github.com/user-attachments/assets/bbab3c57-90e6-48de-bb5a-0a43ba384dac" />
+
 
 核心设计理念与异常处理
 1. 先排优先级
